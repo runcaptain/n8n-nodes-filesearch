@@ -162,8 +162,12 @@ export function googleJwtAssertion(
 
 /** Values of every <tag>…</tag>, optionally only inside <parent> blocks. Enough for S3 and Azure list responses. */
 export function xmlValues(xml: string, tag: string, parent?: string): string[] {
+	// An opening tag may carry attributes, e.g. <LocationConstraint xmlns="...">, but <Tag> must not match <TagExtra>.
+	const attrs = '(?:\\s[^>]*)?';
 	const scope = parent
-		? [...xml.matchAll(new RegExp(`<${parent}>([\\s\\S]*?)</${parent}>`, 'g'))].map((m) => m[1])
+		? [...xml.matchAll(new RegExp(`<${parent}${attrs}>([\\s\\S]*?)</${parent}>`, 'g'))].map(
+				(m) => m[1],
+			)
 		: [xml];
 	const decode = (s: string) =>
 		s
@@ -173,6 +177,8 @@ export function xmlValues(xml: string, tag: string, parent?: string): string[] {
 			.replace(/&apos;/g, "'")
 			.replace(/&amp;/g, '&');
 	return scope.flatMap((block) =>
-		[...block.matchAll(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, 'g'))].map((m) => decode(m[1])),
+		[...block.matchAll(new RegExp(`<${tag}${attrs}>([\\s\\S]*?)</${tag}>`, 'g'))].map((m) =>
+			decode(m[1]),
+		),
 	);
 }

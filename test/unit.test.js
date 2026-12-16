@@ -404,6 +404,25 @@ test('xmlValues reads S3 and Azure list responses', () => {
 	assert.deepEqual(xmlValues(azure, 'Name', 'Blob'), ['x.pdf']);
 });
 
+test('xmlValues matches opening tags that carry attributes', () => {
+	const { xmlValues } = require('../dist/nodes/CaptainFileSearch/storage/signing');
+	const location =
+		'<?xml version="1.0" encoding="UTF-8"?><LocationConstraint xmlns="http://s3.amazonaws.com/doc/2006-03-01/">eu-west-1</LocationConstraint>';
+	assert.deepEqual(xmlValues(location, 'LocationConstraint'), ['eu-west-1']);
+	const nested = '<Parent xmlns="http://example.com/"><Child attr="1">val</Child></Parent>';
+	assert.deepEqual(xmlValues(nested, 'Child', 'Parent'), ['val']);
+	assert.deepEqual(xmlValues('<A>1</A><A\n\tk="v">2</A>', 'A'), ['1', '2']);
+});
+
+test('xmlValues does not match tags that only share a name prefix', () => {
+	const { xmlValues } = require('../dist/nodes/CaptainFileSearch/storage/signing');
+	assert.deepEqual(
+		xmlValues('<LocationConstraintExtra>bad</LocationConstraintExtra>', 'LocationConstraint'),
+		[],
+	);
+	assert.deepEqual(xmlValues('<ParentX><Child>v</Child></ParentX>', 'Child', 'Parent'), []);
+});
+
 /** A load-options context that answers each request with the next canned response. */
 function listContext(params, responses, credentials = {}) {
 	const calls = [];
