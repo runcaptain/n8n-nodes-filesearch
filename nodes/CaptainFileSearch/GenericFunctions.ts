@@ -240,10 +240,12 @@ export async function waitForJob(
 			itemIndex,
 		)) as IDataObject;
 		if (TERMINAL_JOB_STATUSES.includes(String(job.status))) return job;
-		if (Date.now() + delay > deadline) {
+		const remaining = deadline - Date.now();
+		if (remaining <= 0) {
 			return { ...job, wait_timed_out: true };
 		}
-		await sleep(delay);
+		// Poll once at the deadline rather than giving up a whole backoff early.
+		await sleep(Math.min(delay, remaining));
 		delay = Math.min(delay * 1.5, 15000);
 	}
 }

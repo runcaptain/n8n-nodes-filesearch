@@ -237,6 +237,32 @@ function fakeContext(params, handle) {
 	};
 }
 
+for (const completes of [true, false]) {
+	test(`Wait for Job uses the final partial polling interval (${completes ? 'completed' : 'timed out'})`, async (t) => {
+		const { runOperation } = require('../dist/nodes/CaptainFileSearch/actions');
+		let elapsed = 0;
+		t.mock.method(Date, 'now', () => elapsed);
+		t.mock.method(globalThis, 'setTimeout', (callback, delay, ...args) => {
+			elapsed += delay;
+			queueMicrotask(() => callback(...args));
+		});
+		const pollTimes = [];
+		const ctx = fakeContext(
+			{ jobId: 'j1', waitOptions: { waitTimeout: 10 } },
+			() => {
+				pollTimes.push(elapsed);
+				return { job_id: 'j1', status: completes && elapsed >= 9750 ? 'completed' : 'running' };
+			},
+		);
+		const [item] = await runOperation.call(ctx, 'job', 'wait', 0);
+		const expected = completes
+			? { job_id: 'j1', status: 'completed' }
+			: { job_id: 'j1', status: 'running', wait_timed_out: true };
+		assert.deepEqual(item.json, expected);
+		assert.deepEqual(pollTimes, [0, 2000, 5000, 9500, 10000]);
+	});
+}
+
 test('parse results over 1 MB are fetched from result_url and split into chunks', async () => {
 	const { runOperation } = require('../dist/nodes/CaptainFileSearch/actions');
 	const ctx = fakeContext(
